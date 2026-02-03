@@ -1,0 +1,29 @@
+sequenceDiagram
+    participant A as Agente (John/Mary)
+    participant MEM as Memory
+    participant PGV as PGVectorStore
+    participant EMB as OllamaEmbeddings
+    participant LLM as ChatOllama
+
+    Note over A: Recebe mensagem ou /think
+    
+    A->>MEM: get_conversation_context(limit=3)
+    MEM->>MEM: SELECT ultimas 3 mensagens
+    MEM-->>A: "Mary: Oi! John: Ola!"
+    
+    A->>MEM: get_relevant_context(query, recent=8, similar=3)
+    MEM->>MEM: SELECT ultimas 8 mensagens
+    MEM->>PGV: similarity_search(query, k=3)
+    PGV->>EMB: embed_query(query)
+    EMB-->>PGV: [0.12, -0.34, ...]
+    PGV->>PGV: Busca por cosseno no pgvector
+    PGV-->>MEM: 3 memorias similares
+    MEM-->>A: Contexto combinado
+    
+    A->>LLM: generate(contexto + prompt)
+    LLM-->>A: "Resposta gerada"
+    
+    A->>MEM: save_message(resposta)
+    MEM->>PGV: add_documents([resposta])
+    PGV->>EMB: embed_documents([resposta])
+    Note over MEM: Salva com embedding para futuras buscas
